@@ -1,0 +1,27 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Go
+src/api-gateway/api-gateway
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Node
+src/notifier/node_modules/
+
+# Docker
+.docker/
+
+# K8s
+*.kubeconfig
+kubeconfig.yaml

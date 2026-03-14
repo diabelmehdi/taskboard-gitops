@@ -1,0 +1,74 @@
+---
+# ── PostgreSQL: Only api-gateway and backup jobs can connect ──
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgresql-access
+  namespace: data
+spec:
+  podSelector:
+    matchLabels:
+      app: postgresql
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: incidentops
+          podSelector:
+            matchLabels:
+              app: api-gateway
+        - podSelector:
+            matchLabels:
+              app: postgresql-backup
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# ── Redis: Only api-gateway, task-worker, and notifier can connect ──
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-access
+  namespace: data
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: incidentops
+          podSelector:
+            matchLabels:
+              app: api-gateway
+        - namespaceSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: incidentops
+          podSelector:
+            matchLabels:
+              app: task-worker
+        - namespaceSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: incidentops
+          podSelector:
+            matchLabels:
+              app: notifier
+      ports:
+        - protocol: TCP
+          port: 6379
+---
+# ── Default deny all ingress in data namespace ──
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: data
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress

@@ -1,0 +1,138 @@
+stages:
+  - lint
+  - test
+  - build
+  - update-manifests
+
+variables:
+  REGISTRY: registry.gitlab.com
+  IMAGE_BASE: ${REGISTRY}/${CI_PROJECT_PATH}
+
+# ── Lint: Validate Kubernetes manifests ──
+kube-lint:
+  stage: lint
+  image: ghcr.io/yannh/kubeconform:latest
+  script:
+    - kubeconform -summary -strict
+        -ignore-filename-pattern "kustomization.yaml"
+        -ignore-filename-pattern "helmrelease.yaml"
+        -ignore-filename-pattern "helm-repositories.yaml"
+        -ignore-filename-pattern "kustomizations.yaml"
+        -ignore-filename-pattern "ingressroute.yaml"
+        clusters/production/data/
+        clusters/production/apps/
+  rules:
+    - changes:
+        - clusters/**/*
+
+# ── Test: Run unit tests ──
+test-api-gateway:
+  stage: test
+  image: golang:1.22-alpine
+  script:
+    - cd src/api-gateway
+    - go test -v -race ./...
+  rules:
+    - changes:
+        - src/api-gateway/**/*
+
+test-task-worker:
+  stage: test
+  image: node:20-alpine
+  script:
+    - cd src/task-worker
+    - npm ci
+    - npm test
+  rules:
+    - changes:
+        - src/task-worker/**/*
+
+test-notifier:
+  stage: test
+  image: node:20-alpine
+  script:
+    - cd src/notifier
+    - npm ci
+    - npm test
+  rules:
+    - changes:
+        - src/notifier/**/*
+
+# ── Build & Push: One job per service ──
+.build-template: &build-template
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  before_script:
+    - echo "${CI_REGISTRY_PASSWORD}" | docker login ${REGISTRY} -u ${CI_REGISTRY_USER} --password-stdin
+  script:
+    - |
+      IMAGE_TAG=${CI_COMMIT_SHORT_SHA}
+      docker build \
+        -f docker/${SERVICE}/Dockerfile \
+        -t ${IMAGE_BASE}/${SERVICE}:${IMAGE_TAG} \
+        -t ${IMAGE_BASE}/${SERVICE}:v${VERSION} \
+        .
+      docker push ${IMAGE_BASE}/${SERVICE}:${IMAGE_TAG}
+      docker push ${IMAGE_BASE}/${SERVICE}:v${VERSION}
+  rules:
+    - changes:
+        - src/${SERVICE}/**/*
+        - docker/${SERVICE}/**/*
+      when: always
+    - when: manual
+      allow_failure: true
+
+build-frontend:
+  <<: *build-template
+  variables:
+    SERVICE: frontend
+    VERSION: "1.1.0"
+
+build-api-gateway:
+  <<: *build-template
+  variables:
+    SERVICE: api-gateway
+    VERSION: "1.1.0"
+
+build-task-worker:
+  <<: *build-template
+  variables:
+    SERVICE: task-worker
+    VERSION: "1.1.0"
+
+build-notifier:
+  <<: *build-template
+  variables:
+    SERVICE: notifier
+    VERSION: "1.1.0"
+
+# ── Update Manifests: Patch image tags for GitOps ──
+update-manifests:
+  stage: update-manifests
+  image: alpine:3.19
+  before_script:
+    - apk add --no-cache git sed
+    - git config user.email "ci@incidentops.local"
+    - git config user.name "GitLab CI"
+  script:
+    - |
+      TAG=${CI_COMMIT_SHORT_SHA}
+      for SERVICE in frontend api-gateway task-worker notifier; do
+        MANIFEST="clusters/production/apps/${SERVICE}/deployment.yaml"
+        if [ -f "$MANIFEST" ]; then
+          sed -i "s|image: ${IMAGE_BASE}/${SERVICE}:.*|image: ${IMAGE_BASE}/${SERVICE}:${TAG}|" "$MANIFEST"
+        fi
+      done
+    - git add clusters/production/apps/*/deployment.yaml
+    - git diff --cached --quiet && echo "No changes" && exit 0
+    - git commit -m "ci: update image tags to ${CI_COMMIT_SHORT_SHA} [skip ci]"
+    - git push "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" HEAD:${CI_COMMIT_REF_NAME}
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - src/**/*
+        - docker/**/*

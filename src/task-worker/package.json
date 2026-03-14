@@ -1,0 +1,12 @@
+{
+  "name": "incidentops-task-worker",
+  "version": "1.1.0",
+  "description": "Incident event processor with SLA tracking",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test server.test.js"
+  },
+  "dependencies": { "redis": "^4.7.0" },
+  "engines": { "node": ">=20.0.0" }
+}

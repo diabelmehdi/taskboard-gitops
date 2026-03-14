@@ -1,0 +1,86 @@
+---
+# ── Phase 1: Infrastructure (Traefik + cert-manager + Vault) ──
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: staging-infrastructure
+  namespace: flux-system
+spec:
+  interval: 5m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./clusters/staging/infrastructure
+  prune: true
+  wait: true
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: traefik
+      namespace: traefik-staging
+---
+# ── Phase 2: Data Layer (Redis + PostgreSQL) ──
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: staging-data
+  namespace: flux-system
+spec:
+  interval: 5m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./clusters/staging/data
+  prune: true
+  wait: true
+  dependsOn:
+    - name: staging-infrastructure
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: StatefulSet
+      name: redis
+      namespace: data-staging
+    - apiVersion: apps/v1
+      kind: StatefulSet
+      name: postgresql
+      namespace: data-staging
+---
+# ── Phase 3: Applications ──
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: staging-apps
+  namespace: flux-system
+spec:
+  interval: 5m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./clusters/staging/apps
+  prune: true
+  wait: true
+  dependsOn:
+    - name: staging-data
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: frontend
+      namespace: incidentops-staging
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: api-gateway
+      namespace: incidentops-staging
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: task-worker
+      namespace: incidentops-staging
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: notifier
+      namespace: incidentops-staging

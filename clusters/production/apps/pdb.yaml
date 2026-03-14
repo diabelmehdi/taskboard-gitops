@@ -1,0 +1,52 @@
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-gateway-pdb
+  namespace: incidentops
+  labels:
+    app: api-gateway
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend-pdb
+  namespace: incidentops
+  labels:
+    app: frontend
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: frontend
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notifier-pdb
+  namespace: incidentops
+  labels:
+    app: notifier
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: notifier
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: task-worker-pdb
+  namespace: incidentops
+  labels:
+    app: task-worker
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: task-worker

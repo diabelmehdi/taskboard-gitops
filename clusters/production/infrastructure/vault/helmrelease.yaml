@@ -1,0 +1,149 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vault
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vault
+  namespace: vault
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: vault
+      version: "0.28.x"
+      sourceRef:
+        kind: HelmRepository
+        name: hashicorp
+        namespace: flux-system
+  values:
+    server:
+      image:
+        tag: "1.18.3"
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+      standalone:
+        enabled: true
+        config: |
+          ui = true
+
+          listener "tcp" {
+            tls_disable = 1
+            address     = "[::]:8200"
+          }
+
+          storage "file" {
+            path = "/vault/data"
+          }
+      dataStorage:
+        enabled: true
+        size: 1Gi
+      readinessProbe:
+        path: "/v1/sys/health?standbyok=true&sealedcode=204&uninitcode=204"
+      livenessProbe:
+        path: "/v1/sys/health?standbyok=true"
+        initialDelaySeconds: 60
+
+    injector:
+      enabled: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 250m
+          memory: 128Mi
+
+    ui:
+      enabled: true
+---
+# ── Vault Init Job ──
+# Initializes Vault, enables KV v2 engine, and seeds the PostgreSQL secret.
+# In production, use `vault operator init` manually and store unseal keys securely.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-init
+  namespace: vault
+  annotations:
+    helm.toolkit.fluxcd.io/wait-for: "vault"
+spec:
+  backoffLimit: 5
+  template:
+    metadata:
+      labels:
+        app: vault-init
+    spec:
+      serviceAccountName: vault
+      restartPolicy: OnFailure
+      containers:
+        - name: vault-init
+          image: hashicorp/vault:1.18.3
+          env:
+            - name: VAULT_ADDR
+              value: "http://vault.vault.svc.cluster.local:8200"
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "Waiting for Vault to be ready..."
+              until vault status -format=json 2>/dev/null | grep -q '"initialized"'; do
+                sleep 5
+              done
+
+              # Check if already initialized
+              if vault status -format=json | grep -q '"initialized":false'; then
+                echo "Initializing Vault..."
+                vault operator init -key-shares=1 -key-threshold=1 -format=json > /tmp/vault-init.json
+
+                UNSEAL_KEY=$(cat /tmp/vault-init.json | grep -o '"unseal_keys_b64":\[\"[^"]*\"' | cut -d'"' -f4)
+                ROOT_TOKEN=$(cat /tmp/vault-init.json | grep -o '"root_token":"[^"]*"' | cut -d'"' -f4)
+
+                echo "Unsealing Vault..."
+                vault operator unseal "$UNSEAL_KEY"
+
+                export VAULT_TOKEN="$ROOT_TOKEN"
+
+                echo "Enabling KV v2 secrets engine..."
+                vault secrets enable -path=secret kv-v2
+
+                echo "Storing PostgreSQL credentials..."
+                vault kv put secret/data/incidentops/postgresql \
+                  password="REDACTED" \
+                  username="incidentops" \
+                  database="incidentops"
+
+                echo "Configuring Kubernetes auth..."
+                vault auth enable kubernetes
+                vault write auth/kubernetes/config \
+                  kubernetes_host="https://kubernetes.default.svc:443"
+
+                echo "Creating policy for incidentops..."
+                vault policy write incidentops - <<POLICY
+              path "secret/data/incidentops/*" {
+                capabilities = ["read"]
+              }
+              POLICY
+
+                echo "Creating Kubernetes auth role..."
+                vault write auth/kubernetes/role/incidentops \
+                  bound_service_account_names=incidentops \
+                  bound_service_account_namespaces=incidentops \
+                  policies=incidentops \
+                  ttl=1h
+
+                # Store unseal key as K8s secret for auto-unseal on restart
+                # WARNING: In production, use cloud auto-unseal (AWS KMS, GCP CKMS, etc.)
+                echo "Init complete. IMPORTANT: Store unseal keys securely!"
+              else
+                echo "Vault already initialized."
+              fi

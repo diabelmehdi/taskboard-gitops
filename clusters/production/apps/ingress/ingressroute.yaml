@@ -1,0 +1,126 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: incidentops-tls
+  namespace: incidentops
+spec:
+  secretName: incidentops-tls-secret
+  issuerRef:
+    name: letsencrypt-production
+    kind: ClusterIssuer
+  dnsNames:
+    - candidate.taskboard.platform.devopshub.de
+---
+# ── Frontend: / ──
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: incidentops-frontend
+  namespace: incidentops
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: "Host(`candidate.taskboard.platform.devopshub.de`) && PathPrefix(`/`)"
+      kind: Rule
+      priority: 1
+      middlewares:
+        - name: hsts-header
+          namespace: traefik
+      services:
+        - name: frontend
+          port: 80
+  tls:
+    secretName: incidentops-tls-secret
+---
+# ── API Gateway: /api → strip to / ──
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: incidentops-api
+  namespace: incidentops
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: "Host(`candidate.taskboard.platform.devopshub.de`) && PathPrefix(`/api`)"
+      kind: Rule
+      priority: 10
+      middlewares:
+        - name: strip-api-prefix
+          namespace: incidentops
+        - name: hsts-header
+          namespace: traefik
+      services:
+        - name: api-gateway
+          port: 8080
+  tls:
+    secretName: incidentops-tls-secret
+---
+# ── Task Worker: /tasks (no strip) ──
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: incidentops-worker
+  namespace: incidentops
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: "Host(`candidate.taskboard.platform.devopshub.de`) && PathPrefix(`/tasks`)"
+      kind: Rule
+      priority: 10
+      middlewares:
+        - name: hsts-header
+          namespace: traefik
+      services:
+        - name: task-worker
+          port: 8081
+  tls:
+    secretName: incidentops-tls-secret
+---
+# ── Notifier WebSocket: /ws → strip to / ──
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: incidentops-ws
+  namespace: incidentops
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: "Host(`candidate.taskboard.platform.devopshub.de`) && PathPrefix(`/ws`)"
+      kind: Rule
+      priority: 10
+      middlewares:
+        - name: strip-ws-prefix
+          namespace: incidentops
+        - name: hsts-header
+          namespace: traefik
+      services:
+        - name: notifier
+          port: 8082
+          scheme: http
+  tls:
+    secretName: incidentops-tls-secret
+---
+# ── Strip Prefix Middlewares ──
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-api-prefix
+  namespace: incidentops
+spec:
+  stripPrefix:
+    prefixes:
+      - /api
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-ws-prefix
+  namespace: incidentops
+spec:
+  stripPrefix:
+    prefixes:
+      - /ws

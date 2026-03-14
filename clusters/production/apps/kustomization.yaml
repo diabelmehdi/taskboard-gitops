@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - frontend/deployment.yaml
+  - api-gateway/deployment.yaml
+  - task-worker/deployment.yaml
+  - notifier/deployment.yaml
+  - ingress/ingressroute.yaml
+  - pdb.yaml

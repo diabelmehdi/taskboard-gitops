@@ -1,0 +1,128 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: traefik
+  namespace: traefik
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: traefik
+      version: "28.x"
+      sourceRef:
+        kind: HelmRepository
+        name: traefik
+        namespace: flux-system
+  install:
+    createNamespace: true
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    # ── Deployment ──
+    deployment:
+      replicas: 1
+
+    # ── Resources ──
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+
+    # ── Entrypoints ──
+    ports:
+      web:
+        port: 8000
+        exposedPort: 80
+        protocol: TCP
+        redirectTo:
+          port: websecure
+          priority: 10
+      websecure:
+        port: 8443
+        exposedPort: 443
+        protocol: TCP
+        tls:
+          enabled: true
+
+    # ── Service ──
+    service:
+      type: LoadBalancer
+      annotations:
+        # Hetzner Cloud Floating IP binding
+        load-balancer.hetzner.cloud/ipv4: "49.13.72.185"
+      spec:
+        loadBalancerIP: "49.13.72.185"
+
+    # ── TLS hardening for A+ SSL Labs ──
+    additionalArguments:
+      # Minimum TLS 1.2
+      - "--entrypoints.websecure.http.tls.options=default"
+      # Enable access logs
+      - "--accesslog=true"
+      - "--accesslog.format=json"
+
+    # ── IngressRoute for dashboard (disabled in prod) ──
+    ingressRoute:
+      dashboard:
+        enabled: false
+
+    # ── Providers ──
+    providers:
+      kubernetesCRD:
+        enabled: true
+        allowCrossNamespace: true
+      kubernetesIngress:
+        enabled: true
+
+    # ── Logs ──
+    logs:
+      general:
+        level: INFO
+      access:
+        enabled: true
+---
+# TLS Options for A+ rating
+apiVersion: traefik.io/v1alpha1
+kind: TLSOption
+metadata:
+  name: default
+  namespace: traefik
+spec:
+  minVersion: VersionTLS12
+  maxVersion: VersionTLS13
+  cipherSuites:
+    - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+    - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+    - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+    - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+    - TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305
+    - TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305
+  curvePreferences:
+    - X25519
+    - CurveP256
+    - CurveP384
+  sniStrict: true
+---
+# HSTS Middleware (required for A+)
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: hsts-header
+  namespace: traefik
+spec:
+  headers:
+    stsSeconds: 63072000
+    stsIncludeSubdomains: true
+    stsPreload: true
+    forceSTSHeader: true
+    # Additional security headers
+    contentTypeNosniff: true
+    browserXssFilter: true
+    frameDeny: true
+    referrerPolicy: "strict-origin-when-cross-origin"

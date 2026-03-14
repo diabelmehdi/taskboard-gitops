@@ -1,0 +1,2 @@
+# Staging reuses the same HelmRepositories defined in flux-system namespace.
+# No need to duplicate — they are cluster-scoped via flux-system.

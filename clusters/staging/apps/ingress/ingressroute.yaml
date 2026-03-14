@@ -1,0 +1,100 @@
+---
+# ── Frontend: / ──
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: incidentops-frontend
+  namespace: incidentops-staging
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: "Host(`staging.taskboard.platform.devopshub.de`) && PathPrefix(`/`)"
+      kind: Rule
+      priority: 1
+      services:
+        - name: frontend
+          port: 80
+  tls: {}
+---
+# ── API Gateway: /api → strip to / ──
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: incidentops-api
+  namespace: incidentops-staging
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: "Host(`staging.taskboard.platform.devopshub.de`) && PathPrefix(`/api`)"
+      kind: Rule
+      priority: 10
+      middlewares:
+        - name: strip-api-prefix
+          namespace: incidentops-staging
+      services:
+        - name: api-gateway
+          port: 8080
+  tls: {}
+---
+# ── Task Worker: /tasks ──
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: incidentops-worker
+  namespace: incidentops-staging
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: "Host(`staging.taskboard.platform.devopshub.de`) && PathPrefix(`/tasks`)"
+      kind: Rule
+      priority: 10
+      services:
+        - name: task-worker
+          port: 8081
+  tls: {}
+---
+# ── Notifier WebSocket: /ws ──
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: incidentops-ws
+  namespace: incidentops-staging
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: "Host(`staging.taskboard.platform.devopshub.de`) && PathPrefix(`/ws`)"
+      kind: Rule
+      priority: 10
+      middlewares:
+        - name: strip-ws-prefix
+          namespace: incidentops-staging
+      services:
+        - name: notifier
+          port: 8082
+          scheme: http
+  tls: {}
+---
+# ── Strip Prefix Middlewares ──
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-api-prefix
+  namespace: incidentops-staging
+spec:
+  stripPrefix:
+    prefixes:
+      - /api
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-ws-prefix
+  namespace: incidentops-staging
+spec:
+  stripPrefix:
+    prefixes:
+      - /ws
