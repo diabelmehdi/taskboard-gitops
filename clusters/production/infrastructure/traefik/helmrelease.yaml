@@ -49,6 +49,16 @@ spec:
           enabled: true
     service:
       type: ClusterIP
+
+    tlsStore:
+      default:
+        defaultGeneratedCert:
+          resolver: ""
+          domain:
+            main: "candidate.taskboard.platform.devopshub.de"
+            sans:
+              - "staging.taskboard.platform.devopshub.de"
+
     additionalArguments:
       - "--entrypoints.websecure.http.tls.options=default"
       - "--accesslog=true"

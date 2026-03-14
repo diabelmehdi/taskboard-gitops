@@ -26,17 +26,9 @@ spec:
           {{- end }}
     spec:
       serviceAccountName: incidentops
-      securityContext:
-        runAsNonRoot: true
-        seccompProfile:
-          type: RuntimeDefault
       containers:
         - name: api-gateway
           image: registry.gitlab.com/user/taskboard-gitops/api-gateway:v1.1.0
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
           ports:
             - containerPort: 8080
               name: http
