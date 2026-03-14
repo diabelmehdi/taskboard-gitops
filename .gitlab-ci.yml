@@ -16,7 +16,7 @@ kube-lint:
     - wget -q https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz -O /tmp/kc.tar.gz
     - tar xzf /tmp/kc.tar.gz -C /usr/local/bin/
   script:
-    - kubeconform -summary -skip TLSOption,Middleware,IngressRoute,ClusterIssuer,Certificate,HelmRelease,HelmRepository,Kustomization -ignore-filename-pattern "kustomization.yaml" clusters/production/data/ clusters/production/apps/
+    - kubeconform -summary -skip TLSOption,Middleware,IngressRoute,ClusterIssuer,Certificate,HelmRelease,HelmRepository,Kustomization -ignore-filename-pattern "kustomization.yaml" clusters/production/data/ clusters/production/apps/ clusters/staging/data/ clusters/staging/apps/
   rules:
     - changes:
         - clusters/**/*

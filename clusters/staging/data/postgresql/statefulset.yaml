@@ -91,13 +91,6 @@ spec:
   selector:
     app: postgresql
 ---
-# Staging uses a simple K8s secret — Vault integration is production-only.
-# In a real setup, staging would also use Vault or Sealed Secrets.
-apiVersion: v1
-kind: Secret
-metadata:
-  name: postgresql-credentials-staging
-  namespace: data-staging
-type: Opaque
-stringData:
-  password: "staging-only-password"
+# Secret must be created out-of-band (e.g., via Sealed Secrets or manual kubectl).
+# kubectl create secret generic postgresql-credentials-staging \
+#   --namespace=data-staging --from-literal=password=<your-password>

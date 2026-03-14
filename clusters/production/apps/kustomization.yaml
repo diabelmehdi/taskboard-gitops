@@ -9,3 +9,4 @@ resources:
   - notifier/deployment.yaml
   - ingress/ingressroute.yaml
   - pdb.yaml
+  - networkpolicy.yaml

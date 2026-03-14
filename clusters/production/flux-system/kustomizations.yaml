@@ -1,5 +1,6 @@
 ---
 # ── Phase 1: Infrastructure (Traefik + cert-manager) ──
+# Timeout must exceed the longest HelmRelease install timeout (traefik: 10m)
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -8,7 +9,7 @@ metadata:
 spec:
   interval: 10m
   retryInterval: 2m
-  timeout: 5m
+  timeout: 15m
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -38,7 +39,7 @@ metadata:
 spec:
   interval: 10m
   retryInterval: 2m
-  timeout: 5m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -66,7 +67,7 @@ metadata:
 spec:
   interval: 10m
   retryInterval: 2m
-  timeout: 5m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: flux-system

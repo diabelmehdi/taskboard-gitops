@@ -8,7 +8,7 @@ metadata:
 spec:
   interval: 5m
   retryInterval: 1m
-  timeout: 5m
+  timeout: 15m
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -30,7 +30,7 @@ metadata:
 spec:
   interval: 5m
   retryInterval: 1m
-  timeout: 5m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -58,7 +58,7 @@ metadata:
 spec:
   interval: 5m
   retryInterval: 1m
-  timeout: 5m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: flux-system
