@@ -11,16 +11,11 @@ variables:
 # ── Lint: Validate Kubernetes manifests ──
 kube-lint:
   stage: lint
-  image: ghcr.io/yannh/kubeconform:latest
+  image:
+    name: ghcr.io/yannh/kubeconform:latest
+    entrypoint: [""]
   script:
-    - kubeconform -summary -strict
-        -ignore-filename-pattern "kustomization.yaml"
-        -ignore-filename-pattern "helmrelease.yaml"
-        -ignore-filename-pattern "helm-repositories.yaml"
-        -ignore-filename-pattern "kustomizations.yaml"
-        -ignore-filename-pattern "ingressroute.yaml"
-        clusters/production/data/
-        clusters/production/apps/
+    - /kubeconform -summary -strict -ignore-filename-pattern "kustomization.yaml" -ignore-filename-pattern "helmrelease.yaml" -ignore-filename-pattern "helm-repositories.yaml" -ignore-filename-pattern "kustomizations.yaml" -ignore-filename-pattern "ingressroute.yaml" clusters/production/data/ clusters/production/apps/
   rules:
     - changes:
         - clusters/**/*
