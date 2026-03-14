@@ -17,9 +17,17 @@ spec:
         app: frontend
         tier: presentation
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: frontend
-          image: registry.gitlab.com/taskboard/taskboard-gitops/frontend:v1.1.0
+          image: registry.gitlab.com/user/taskboard-gitops/frontend:v1.1.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 80
               name: http

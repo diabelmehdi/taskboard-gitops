@@ -17,9 +17,17 @@ spec:
         app: task-worker
         tier: worker
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: task-worker
-          image: registry.gitlab.com/taskboard/taskboard-gitops/task-worker:v1.1.0
+          image: registry.gitlab.com/user/taskboard-gitops/task-worker:v1.1.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 8081
               name: http
