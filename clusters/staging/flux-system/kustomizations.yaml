@@ -36,18 +36,9 @@ spec:
     name: flux-system
   path: ./clusters/staging/data
   prune: true
-  wait: true
+  wait: false
   dependsOn:
     - name: staging-infrastructure
-  healthChecks:
-    - apiVersion: apps/v1
-      kind: StatefulSet
-      name: redis
-      namespace: data-staging
-    - apiVersion: apps/v1
-      kind: StatefulSet
-      name: postgresql
-      namespace: data-staging
 ---
 # ── Phase 3: Applications ──
 apiVersion: kustomize.toolkit.fluxcd.io/v1

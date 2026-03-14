@@ -19,7 +19,7 @@ spec:
     - X25519
     - CurveP256
     - CurveP384
-  sniStrict: false
+  sniStrict: false # TODO: re-enable once DNS is delegated to Hetzner and Let's Encrypt cert is issued
 ---
 # HSTS Middleware (required for A+)
 apiVersion: traefik.io/v1alpha1
