@@ -22,11 +22,8 @@ spec:
     remediation:
       retries: 3
   values:
-    # ── Deployment ──
     deployment:
       replicas: 1
-
-    # ── Resources ──
     resources:
       requests:
         cpu: 100m
@@ -34,13 +31,12 @@ spec:
       limits:
         cpu: 300m
         memory: 256Mi
-
-    # ── Entrypoints ──
     ports:
       web:
         port: 8000
         exposedPort: 80
         protocol: TCP
+        hostPort: 80
         redirectTo:
           port: websecure
           priority: 10
@@ -48,35 +44,24 @@ spec:
         port: 8443
         exposedPort: 443
         protocol: TCP
+        hostPort: 443
         tls:
           enabled: true
-
-    # ── Service ──
     service:
-      type: LoadBalancer
-
-    # ── TLS hardening for A+ SSL Labs ──
+      type: ClusterIP
     additionalArguments:
-      # Minimum TLS 1.2
       - "--entrypoints.websecure.http.tls.options=default"
-      # Enable access logs
       - "--accesslog=true"
       - "--accesslog.format=json"
-
-    # ── IngressRoute for dashboard (disabled in prod) ──
     ingressRoute:
       dashboard:
         enabled: false
-
-    # ── Providers ──
     providers:
       kubernetesCRD:
         enabled: true
         allowCrossNamespace: true
       kubernetesIngress:
         enabled: true
-
-    # ── Logs ──
     logs:
       general:
         level: INFO
