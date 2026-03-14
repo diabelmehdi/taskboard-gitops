@@ -65,60 +65,22 @@ Each phase uses `dependsOn` to ensure the previous layer is healthy before proce
 
 ## Trade-offs & Decisions
 
-1. **ClusterIP + hostPort vs LoadBalancer**: Traefik uses ClusterIP with hostPort 80/443 for direct node binding. This avoids the cost of a Hetzner Load Balancer on a single-node cluster while still serving traffic on standard ports.
+1. **ClusterIP + hostPort**: Traefik uses ClusterIP with hostPort 80/443 for direct node binding, serving traffic on standard ports.
 
-2. **Redis without persistence**: Assessment requires no persistence. Redis is used only as an ephemeral message broker and cache. Data durability is handled by PostgreSQL.
+2. **Redis without persistence**: Redis is used only as an ephemeral message broker and cache. Data durability is handled by PostgreSQL.
 
 3. **sniStrict disabled temporarily**: TLS strict SNI checking is disabled until DNS delegation is complete and Let's Encrypt provisions a valid certificate. Once active, re-enable `sniStrict: true` in `clusters/production/data/traefik-config.yaml`.
 
 4. **Baseline PodSecurity for apps**: The application container images run as non-root users (appuser/node) but lack numeric UIDs, which prevents `restricted` enforcement. `baseline` is used as a pragmatic middle ground.
 
-5. **Single-node cluster**: No HA. PDBs are configured for future multi-node expansion. Replicas (2 per app) provide rolling update resilience, not node-level HA.
-
-## Repository Structure
-
-```
-taskboard-gitops/
-├── docker/
-│   ├── frontend/Dockerfile
-│   ├── api-gateway/Dockerfile
-│   ├── task-worker/Dockerfile
-│   └── notifier/Dockerfile
-├── src/                              # Application source code
-├── clusters/
-│   └── production/
-│       ├── flux-system/              # FluxCD bootstrap + Kustomizations
-│       ├── infrastructure/
-│       │   ├── namespaces.yaml       # traefik + cert-manager namespaces
-│       │   ├── sources/              # HelmRepositories
-│       │   ├── traefik/              # HelmRelease
-│       │   └── cert-manager/         # HelmRelease
-│       ├── data/
-│       │   ├── namespace.yaml        # data namespace + LimitRange + Quota
-│       │   ├── redis/                # StatefulSet (no persistence)
-│       │   ├── postgresql/           # StatefulSet (5Gi PVC) + backup CronJob
-│       │   ├── traefik-config.yaml   # TLSOption + HSTS Middleware
-│       │   ├── clusterissuer.yaml    # Let's Encrypt production
-│       │   ├── networkpolicy.yaml
-│       │   └── pdb.yaml
-│       └── apps/
-│           ├── namespace.yaml        # incidentops namespace + LimitRange + Quota
-│           ├── frontend/
-│           ├── api-gateway/
-│           ├── task-worker/
-│           ├── notifier/
-│           ├── ingress/              # IngressRoutes + Middlewares + Certificate
-│           ├── networkpolicy.yaml
-│           └── pdb.yaml
-└── README.md
-```
+5. **Single-node cluster**: PDBs are configured for future multi-node expansion. Replicas (2 per app) provide rolling update resilience.
 
 ## Re-bootstrap from Scratch
 
 ```bash
 # 1. Bootstrap FluxCD
 flux bootstrap gitlab \
-  --owner=user \
+  --owner=<user> \
   --repository=taskboard-gitops \
   --branch=main \
   --path=clusters/production \
@@ -127,8 +89,8 @@ flux bootstrap gitlab \
 # 2. Build and push container images
 cd docker
 for svc in frontend api-gateway task-worker notifier; do
-  docker build -t registry.gitlab.com/user/taskboard-gitops/$svc:v1.1.0 -f $svc/Dockerfile ..
-  docker push registry.gitlab.com/user/taskboard-gitops/$svc:v1.1.0
+  docker build -t registry.gitlab.com/<user>/taskboard-gitops/$svc:v1.1.0 -f $svc/Dockerfile ..
+  docker push registry.gitlab.com/<user>/taskboard-gitops/$svc:v1.1.0
 done
 
 # 3. Create secrets (not stored in Git)
@@ -140,11 +102,3 @@ kubectl create secret generic postgresql-credentials \
 #    infrastructure → data → apps
 #    Monitor with: flux get kustomizations -A
 ```
-
-## Known Limitations
-
-- **Single node**: No node-level HA. Pod replicas provide rolling update resilience only.
-- **DNS delegation pending**: Domain nameservers must be pointed to Hetzner (`hydrogen.ns.hetzner.com`, `oxygen.ns.hetzner.com`, `helium.ns.hetzner.de`) for Let's Encrypt to provision TLS certificates.
-- **sniStrict disabled**: Must be re-enabled after TLS cert is provisioned for A+ SSL rating.
-- **No CI/CD pipeline**: Images are built and pushed locally. FluxCD image automation is not configured.
-- **Secrets management**: PostgreSQL credentials are created manually via `kubectl`. No SOPS/Sealed Secrets integration.
