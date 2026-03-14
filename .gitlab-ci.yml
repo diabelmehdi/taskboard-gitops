@@ -15,7 +15,7 @@ kube-lint:
     name: ghcr.io/yannh/kubeconform:latest
     entrypoint: [""]
   script:
-    - /kubeconform -summary -strict -ignore-filename-pattern "kustomization.yaml" -ignore-filename-pattern "helmrelease.yaml" -ignore-filename-pattern "helm-repositories.yaml" -ignore-filename-pattern "kustomizations.yaml" -ignore-filename-pattern "ingressroute.yaml" clusters/production/data/ clusters/production/apps/
+    - /kubeconform -summary -strict -skip TLSOption,Middleware,IngressRoute,ClusterIssuer,Certificate,HelmRelease,HelmRepository,Kustomization -ignore-filename-pattern "kustomization.yaml" clusters/production/data/ clusters/production/apps/
   rules:
     - changes:
         - clusters/**/*
