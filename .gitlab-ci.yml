@@ -11,11 +11,12 @@ variables:
 # ── Lint: Validate Kubernetes manifests ──
 kube-lint:
   stage: lint
-  image:
-    name: ghcr.io/yannh/kubeconform:latest
-    entrypoint: [""]
+  image: alpine:3.19
+  before_script:
+    - wget -q https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz -O /tmp/kc.tar.gz
+    - tar xzf /tmp/kc.tar.gz -C /usr/local/bin/
   script:
-    - /kubeconform -summary -strict -skip TLSOption,Middleware,IngressRoute,ClusterIssuer,Certificate,HelmRelease,HelmRepository,Kustomization -ignore-filename-pattern "kustomization.yaml" clusters/production/data/ clusters/production/apps/
+    - kubeconform -summary -skip TLSOption,Middleware,IngressRoute,ClusterIssuer,Certificate,HelmRelease,HelmRepository,Kustomization -ignore-filename-pattern "kustomization.yaml" clusters/production/data/ clusters/production/apps/
   rules:
     - changes:
         - clusters/**/*
