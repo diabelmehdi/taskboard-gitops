@@ -15,6 +15,7 @@ spec:
         namespace: flux-system
   install:
     createNamespace: true
+    timeout: 10m
     remediation:
       retries: 3
   upgrade:
@@ -53,11 +54,6 @@ spec:
     # ── Service ──
     service:
       type: LoadBalancer
-      annotations:
-        # Hetzner Cloud Floating IP binding
-        load-balancer.hetzner.cloud/ipv4: "49.13.72.185"
-      spec:
-        loadBalancerIP: "49.13.72.185"
 
     # ── TLS hardening for A+ SSL Labs ──
     additionalArguments:
